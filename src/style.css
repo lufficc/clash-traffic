@@ -321,10 +321,18 @@ nav {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
-.dates {
+.dates,
+.date-result {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.dates {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+}
+.dates label {
+  white-space: nowrap;
 }
 
 input[type="text"],
@@ -332,6 +340,7 @@ input[type="url"],
 input[type="password"],
 input[type="search"],
 input[type="date"],
+.dates input[type="number"],
 select {
   height: 28px;
   padding: 0 9px;
@@ -341,9 +350,23 @@ select {
   outline: none;
   min-width: 0;
 }
+.dates input[type="number"] {
+  /* Leave stepper space on both sides of a centered three-digit count. */
+  position: relative;
+  width: calc(3ch + 2.7em);
+  padding-inline: 0.4em;
+  text-align: center;
+}
+.dates input[type="number"]::-webkit-inner-spin-button {
+  /* Keep the number centered in the whole field when the stepper appears. */
+  position: absolute;
+  inset-inline-end: 2px;
+  inset-block: 3px;
+}
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,
+a.link:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -405,12 +428,19 @@ button.small {
 button:disabled {
   opacity: 0.5;
 }
+a.link,
 button.link {
   border: 0;
   background: none;
   padding: 0;
   color: var(--accent);
   cursor: pointer;
+}
+a.link {
+  text-decoration: none;
+}
+a.link:hover {
+  text-decoration: underline;
 }
 
 .switch {
@@ -1178,6 +1208,10 @@ button.stat.active {
 .status-box > div {
   flex: 1;
   min-width: 0;
+}
+.status-box a.link {
+  display: inline-block;
+  margin-top: 2px;
 }
 .plain-list {
   margin: 4px 0 0;

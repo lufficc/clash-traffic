@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { events, Monitor, Sync, Traffic, type ClashStatus, type DeviceInfo, type MeshStatus, type Query, type SyncStatus } from "./mygo";
-import { PRESETS, defaultRange, resolve, type Preset, type Range } from "./lib/range";
-import { ago, isoDate } from "./lib/format";
+import { PRESETS, loadRange, resolve, saveRange, type Preset, type RangePreferences } from "./lib/range";
+import { readPreference, writePreference } from "./lib/storage";
+import { ago } from "./lib/format";
+import { CustomRange } from "./components/custom-range";
 import { useEventValue } from "./lib/hooks";
 import { lang, setLang, t, tn, type Lang } from "./lib/i18n";
 import { nameLabel, subLabel } from "./lib/names";
@@ -35,7 +37,7 @@ const NAV: { id: PageId; label: string; icon: string }[] = [
 
 /** What every report of the app is scoped to. */
 export interface Filters {
-  range: Range;
+  range: RangePreferences;
   device: string; // "" for every device
   app: string;
   host: string;
@@ -83,18 +85,8 @@ export function toQuery(f: Filters, extra: Partial<Query> = {}): { query: Query;
 // The route filter is remembered: someone counting a proxy plan's traffic
 // wants it every time.
 function loadRoute(): RouteFilter {
-  try {
-    const v = localStorage.getItem("route");
-    return v === "proxy" || v === "direct" ? v : "";
-  } catch {
-    return "";
-  }
-}
-
-function saveRoute(v: RouteFilter) {
-  try {
-    localStorage.setItem("route", v);
-  } catch {}
+  const v = readPreference("route");
+  return v === "proxy" || v === "direct" ? v : "";
 }
 
 /** All traffic, only the proxied, or only the direct. */
@@ -153,9 +145,12 @@ function Icon({ d }: { d: string }) {
 
 export function App() {
   // The page saved may be one another version had.
-  const [page, setPage] = useState<PageId>(() => NAV.find((n) => n.id === localStorage.getItem("page"))?.id ?? "overview");
+  const [page, setPage] = useState<PageId>(() => {
+    const saved = readPreference("page");
+    return NAV.find((n) => n.id === saved)?.id ?? "overview";
+  });
   const [filters, setFiltersState] = useState<Filters>(() => ({
-    range: defaultRange(),
+    range: loadRange(),
     device: "",
     app: "",
     host: "",
@@ -182,12 +177,11 @@ export function App() {
 
   const go = useCallback((p: PageId) => {
     setPage(p);
-    try {
-      localStorage.setItem("page", p);
-    } catch {}
+    writePreference("page", p);
   }, []);
   const setFilters = useCallback((f: Partial<Filters>) => {
-    if (f.route !== undefined) saveRoute(f.route);
+    if (f.route !== undefined) writePreference("route", f.route);
+    if (f.range) saveRange(f.range);
     setFiltersState((cur) => ({ ...cur, ...f }));
   }, []);
   const notify = useCallback((msg: string, kind: "ok" | "error" = "ok") => setToast({ msg, kind, id: Date.now() }), []);
@@ -297,13 +291,6 @@ export function FilterBar({ filters, setFilters, children, hide = [] }: Pick<Pag
           </button>
         ))}
       </div>
-      {r.preset === "custom" && (
-        <span class="dates">
-          <input type="date" value={r.from} max={isoDate(Date.now())} onChange={(e) => setFilters({ range: { ...r, from: e.currentTarget.value } })} />
-          <span class="muted">{t("to")}</span>
-          <input type="date" value={r.to} max={isoDate(Date.now())} onChange={(e) => setFilters({ range: { ...r, to: e.currentTarget.value } })} />
-        </span>
-      )}
       {!hide.includes("device") && devices.length > 1 && (
         <select value={filters.device} onChange={(e) => setFilters({ device: e.currentTarget.value })} aria-label={t("Device")}>
           <option value="">{t("All devices ({n})", { n: devices.length })}</option>
@@ -322,6 +309,7 @@ export function FilterBar({ filters, setFilters, children, hide = [] }: Pick<Pag
       {!hide.includes("sub") && filters.sub !== null && chip(t("Subscription"), subLabel(filters.sub), { sub: null })}
       <span class="spacer" />
       {children}
+      {r.preset === "custom" && <CustomRange range={r} onChange={(patch) => setFilters({ range: { ...r, ...patch } })} />}
     </div>
   );
 }
