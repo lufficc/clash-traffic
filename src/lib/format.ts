@@ -80,7 +80,7 @@ export function clock(ms: number): string {
 /** yyyy-mm-dd of a local date, for <input type="date">. */
 export function isoDate(ms: number): string {
   const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${String(d.getFullYear()).padStart(4, "0")}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 const OS: Record<string, string> = { darwin: "macOS", windows: "Windows", linux: "Linux" };

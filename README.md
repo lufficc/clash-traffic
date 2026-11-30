@@ -16,6 +16,7 @@ See where your Clash Verge traffic goes — by app, site, proxy node, subscripti
 
 - **Every app and site** — upload, download and connections per app and host. Helper processes count toward their app; subdomains can merge into their domain.
 - **Proxy or direct** — one switch shows only the traffic your proxy plan counts.
+- **Billing periods** — choose **Custom → Count days…** to count forward or backward from a date. The selected date counts as day one, and you can edit either endpoint afterward. Reopening the app restores your time filter, custom dates, and preferred direction and day count.
 - **Subscriptions** — what each subscription carried, beside the usage and expiry its provider reports.
 - **All your computers, no setup** — copies running in your Tailscale tailnet find each other and merge their numbers. A shared folder or WebDAV works too.
 - **Access log and live view** — every connection with its app, target, node and rule; live speed and open connections.

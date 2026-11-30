@@ -1,8 +1,8 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { takeChanged } from "../src/lib/form";
 import { setLang } from "../src/lib/i18n";
 import { appendRate, newerLive } from "../src/lib/live";
-import { rangeLabel, resolve } from "../src/lib/range";
+import { MAX_RANGE_DAYS, rangeByDays, rangeLabel, resolve } from "../src/lib/range";
 import type { Live } from "../src/mygo";
 
 const live = (seq: number, n: number, run = "r1", t = seq): Live => ({ t, upRate: 0, downRate: 0, coreUp: 0, coreDown: 0, conns: [], total: n, run, seq });
@@ -41,6 +41,54 @@ describe("custom range (review #18)", () => {
       expect(rangeLabel(r)).toBe("2026-10-12 至 2026-10-14");
       setLang("en");
       expect(rangeLabel(r)).toBe("2026-10-12 to 2026-10-14");
+    }
+  });
+});
+
+describe("custom range by day count", () => {
+  test("both billing examples count the base date as day one", () => {
+    expect(rangeByDays("2026-01-31", "backward", 30)).toEqual({ from: "2026-01-02", to: "2026-01-31" });
+    expect(rangeByDays("2026-01-01", "forward", 30)).toEqual({ from: "2026-01-01", to: "2026-01-30" });
+    for (const direction of ["backward", "forward"] as const) {
+      expect(rangeByDays("2026-01-01", direction, 1)).toEqual({ from: "2026-01-01", to: "2026-01-01" });
+    }
+  });
+
+  test("crosses leap days, year ends and daylight-saving changes by calendar date", () => {
+    expect(rangeByDays("2024-03-01", "backward", 3)?.from).toBe("2024-02-28");
+    expect(rangeByDays("2025-12-31", "forward", 2)?.to).toBe("2026-01-01");
+    for (const [month, last] of [[3, 9], [11, 2]] as const) {
+      const end = `2026-${String(month).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
+      const dates = rangeByDays(end, "backward", 3)!;
+      const bounds = resolve({ preset: "custom", ...dates });
+      expect(bounds.from).toBe(new Date(2026, month - 1, last - 2).getTime());
+      expect(bounds.to).toBe(new Date(2026, month - 1, last + 1).getTime());
+    }
+  });
+
+  test("rejects empty or impossible dates, invalid counts and unrepresentable ends", () => {
+    for (const base of ["", "2025-02-29", "2026-13-01", "2026-1-1", "0000-01-01"]) {
+      expect(rangeByDays(base, "forward", 1)).toBeNull();
+    }
+    for (const n of [NaN, Infinity, -1, 0, 1.5, MAX_RANGE_DAYS + 1]) {
+      expect(rangeByDays("2026-01-01", "backward", n)).toBeNull();
+    }
+    expect(rangeByDays("2026-01-01", "forward", MAX_RANGE_DAYS)).not.toBeNull();
+    expect(rangeByDays("0001-01-01", "backward", 2)).toBeNull();
+    expect(rangeByDays("9999-12-31", "forward", 2)).toBeNull();
+    expect(rangeByDays("0100-01-01", "backward", 2)?.from).toBe("0099-12-31");
+  });
+
+  test("keeps future endpoints, refreshing only periods that include today", () => {
+    setSystemTime(new Date(2026, 0, 15, 12));
+    try {
+      for (const [anchor, days, live] of [["2026-01-31", 30, true], ["2026-01-31", 2, false], ["2026-01-14", 2, false]] as const) {
+        const dates = rangeByDays(anchor, "backward", days)!;
+        expect(dates.to).toBe(anchor);
+        expect(resolve({ preset: "custom", ...dates }).live).toBe(live);
+      }
+    } finally {
+      setSystemTime();
     }
   });
 });

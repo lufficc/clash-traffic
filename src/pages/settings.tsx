@@ -318,6 +318,8 @@ export function SettingsPage({ status, notify }: PageProps) {
               Clash Traffic {about?.version || t("development build")} <span class="muted small">{about?.platform}</span>
             </strong>
             <div class="muted small">{updates?.enabled ? t("Last checked: {ago}", { ago: ago(updates.lastCheck) }) : updates?.reason}</div>
+            {/* MyGo opens HTTPS links targeting a new window in the default browser. */}
+            <a class="link small" href="https://github.com/lufficc/clash-traffic" target="_blank" rel="noopener noreferrer">{t("GitHub repository")}</a>
           </div>
           <button type="button" class="ghost small" onClick={() => Preferences.checkForUpdates().catch((err) => notify(errorText(err), "error"))}>
             {t("Check for updates…")}
