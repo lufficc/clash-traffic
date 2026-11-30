@@ -304,6 +304,14 @@ const zhHans: Dict = {
   "default": "默认",
   "the running core": "运行中的内核",
   "set by hand": "手动",
+  "Checking…": "检测中…",
+  "Refresh": "刷新",
+  "Current": "当前",
+  "Switch": "切换",
+  "Unreachable": "无法连接",
+  "Switched to {endpoint}": "已切换到 {endpoint}",
+  "Releases": "版本发布",
+  "Report an issue": "反馈问题",
 };
 
 export default zhHans;

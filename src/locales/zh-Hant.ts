@@ -304,6 +304,14 @@ const zhHant: Dict = {
   "default": "預設",
   "the running core": "執行中的核心",
   "set by hand": "手動",
+  "Checking…": "偵測中…",
+  "Refresh": "重新整理",
+  "Current": "目前",
+  "Switch": "切換",
+  "Unreachable": "無法連線",
+  "Switched to {endpoint}": "已切換到 {endpoint}",
+  "Releases": "版本發佈",
+  "Report an issue": "回報問題",
 };
 
 export default zhHant;

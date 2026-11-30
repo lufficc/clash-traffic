@@ -1209,14 +1209,46 @@ button.stat.active {
   flex: 1;
   min-width: 0;
 }
-.status-box a.link {
-  display: inline-block;
-  margin-top: 2px;
-}
 .plain-list {
   margin: 4px 0 0;
   padding-left: 18px;
   line-height: 1.8;
+}
+.candidate-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.candidate-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.candidate-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.candidate-info {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+}
+.about-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
 }
 .ok-text {
   color: var(--ok-text);

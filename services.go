@@ -139,8 +139,15 @@ func (m *Monitor) Mesh() mesh.MeshStatus { return m.core.mesh.Status() }
 // ScanPeers looks for the other devices on Tailscale now.
 func (m *Monitor) ScanPeers() { m.core.mesh.Trigger() }
 
-// Candidates lists the controllers automatic detection tries.
-func (m *Monitor) Candidates() []clash.Endpoint { return clash.Candidates() }
+// Candidates lists the controllers automatic detection tries, probed for
+// whether a core answers there.
+func (m *Monitor) Candidates(ctx context.Context) []clash.Candidate { return clash.Probe(ctx) }
+
+// Connect switches to a specific candidate endpoint for this session
+// without leaving automatic mode.
+func (m *Monitor) Connect(ctx context.Context, endpoint string) error {
+	return m.core.ConnectTo(ctx, endpoint)
+}
 
 // AboutInfo describes the app and where it keeps its data.
 type AboutInfo struct {

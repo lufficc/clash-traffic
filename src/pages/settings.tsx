@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { Card, type PageProps } from "../app";
 import { errorText } from "../lib/hooks";
-import { ago } from "../lib/format";
+import { ago, bytes } from "../lib/format";
 import { takeChanged } from "../lib/form";
 import { LANGUAGES, t, tn, tx } from "../lib/i18n";
-import { events, Monitor, Preferences, type AboutInfo, type ClashStatus, type Endpoint, type Settings } from "../mygo";
+import { events, Monitor, Preferences, type AboutInfo, type Candidate, type ClashStatus, type Settings } from "../mygo";
 
 export function SettingsPage({ status, notify }: PageProps) {
   const [saved, setSaved] = useState<Settings | null>(null);
   const [form, setForm] = useState<Settings | null>(null);
   const [password, setPassword] = useState<string | null>(null);
   const [about, setAbout] = useState<AboutInfo | null>(null);
-  const [candidates, setCandidates] = useState<Endpoint[] | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [clashTest, setClashTest] = useState<ClashStatus | null>(null);
   const [syncTest, setSyncTest] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busy, setBusy] = useState("");
@@ -93,6 +93,16 @@ export function SettingsPage({ status, notify }: PageProps) {
       const dir = await Preferences.chooseFolder();
       if (dir) set({ syncFolder: dir });
     });
+  const loadCandidates = () =>
+    run("candidates", async () => {
+      setCandidates(await Monitor.candidates());
+    });
+  const switchCandidate = (endpoint: string) =>
+    run("connect", async () => {
+      await Monitor.connect(endpoint);
+      notify(t("Switched to {endpoint}", { endpoint }));
+      setCandidates(await Monitor.candidates());
+    });
 
   return (
     <div class="settings">
@@ -129,17 +139,44 @@ export function SettingsPage({ status, notify }: PageProps) {
         ) : (
           <Field label={t("Search order")} hint={isWindows ? t("Tries in turn: Clash Verge's config files → the pipes of running cores → the default addresses") : t("Tries in turn: the running core's command line → Clash Verge's config files → the default addresses")}>
             {candidates ? (
-              <ul class="plain-list">
-                {candidates.map((c) => (
-                  <li key={c.address}>
-                    <code>{c.kind === "unix" ? `unix://${c.address}` : c.address}</code> <span class="muted">({sourceLabel(c.source)})</span>
-                  </li>
-                ))}
-                {!candidates.length && <li class="muted">{t("No address found: Clash Verge may not be running")}</li>}
-              </ul>
+              <div class="candidate-wrap">
+                <ul class="candidate-list">
+                  {candidates.map((c) => {
+                    const current = !!status?.connected && status.endpoint === c.endpoint;
+                    const total = c.upTotal + c.downTotal;
+                    return (
+                      <li key={c.endpoint} class="candidate-item">
+                        <span class={`status-dot ${c.reachable ? "good" : "idle"}`} aria-hidden="true" />
+                        <div class="candidate-info">
+                          <div>
+                            <code>{c.kind === "unix" ? `unix://${c.address}` : c.address}</code>{" "}
+                            <span class="muted small">({sourceLabel(c.source)})</span>
+                          </div>
+                          <div class="muted small">
+                            {c.reachable
+                              ? `mihomo ${c.version} · ${tn("{n} connections", c.conns)}${total > 0 ? ` · ${bytes(total)}` : ""}`
+                              : t("Unreachable")}
+                          </div>
+                        </div>
+                        {current ? (
+                          <span class="badge live">{t("Current")}</span>
+                        ) : c.reachable ? (
+                          <button type="button" class="ghost small" disabled={busy === "connect"} onClick={() => switchCandidate(c.endpoint)}>
+                            {t("Switch")}
+                          </button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                  {!candidates.length && <li class="muted">{t("No address found: Clash Verge may not be running")}</li>}
+                </ul>
+                <button type="button" class="link" disabled={busy === "candidates"} onClick={loadCandidates}>
+                  {busy === "candidates" ? t("Checking…") : t("Refresh")}
+                </button>
+              </div>
             ) : (
-              <button type="button" class="link" onClick={() => Monitor.candidates().then(setCandidates)}>
-                {t("Show the addresses")}
+              <button type="button" class="link" disabled={busy === "candidates"} onClick={loadCandidates}>
+                {busy === "candidates" ? t("Checking…") : t("Show the addresses")}
               </button>
             )}
           </Field>
@@ -319,7 +356,13 @@ export function SettingsPage({ status, notify }: PageProps) {
             </strong>
             <div class="muted small">{updates?.enabled ? t("Last checked: {ago}", { ago: ago(updates.lastCheck) }) : updates?.reason}</div>
             {/* MyGo opens HTTPS links targeting a new window in the default browser. */}
-            <a class="link small" href="https://github.com/lufficc/clash-traffic" target="_blank" rel="noopener noreferrer">{t("GitHub repository")}</a>
+            <div class="about-links small">
+              <a class="link" href="https://github.com/lufficc/clash-traffic" target="_blank" rel="noopener noreferrer">{t("GitHub repository")}</a>
+              <span class="muted" aria-hidden="true">·</span>
+              <a class="link" href="https://github.com/lufficc/clash-traffic/releases" target="_blank" rel="noopener noreferrer">{t("Releases")}</a>
+              <span class="muted" aria-hidden="true">·</span>
+              <a class="link" href="https://github.com/lufficc/clash-traffic/issues" target="_blank" rel="noopener noreferrer">{t("Report an issue")}</a>
+            </div>
           </div>
           <button type="button" class="ghost small" onClick={() => Preferences.checkForUpdates().catch((err) => notify(errorText(err), "error"))}>
             {t("Check for updates…")}

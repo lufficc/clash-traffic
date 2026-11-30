@@ -146,17 +146,32 @@ func New(sink Sink) *Collector {
 // snapshot starts counting again, without the difference to the totals.
 func (c *Collector) Reset() {
 	c.started = false
+	c.verify = false
+	c.restored = false
 	c.resetBalance()
 }
 
 // Connected tells the collector the controller it reads from now, at each
 // connection to the core, the first of a run of the app included. Another
 // controller than the counts came from is another core: counting starts
-// over. The same one, maybe after a gap or a restart of the app, goes on if
-// the next snapshot shows the core is the same.
+// over from now on, without counting the past of connections already open
+// there. The same one, maybe after a gap or a restart of the app, goes on
+// if the next snapshot shows the core is the same.
 func (c *Collector) Connected(endpoint string) {
 	switch {
 	case c.endpoint != "" && endpoint != c.endpoint:
+		for _, t := range c.prev {
+			if t.keyed {
+				c.closed(t)
+			}
+		}
+		c.prev = map[string]*tracked{}
+		if now := time.Now(); now.After(c.countFrom) {
+			c.countFrom = now
+		}
+		if c.lastTick.After(c.countFrom) {
+			c.countFrom = c.lastTick
+		}
 		c.Reset()
 	case c.started:
 		c.verify = true

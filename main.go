@@ -311,6 +311,7 @@ func setupTray(core *Core) {
 		refresh()
 	})
 	core.onStatus = showStatus
+	core.onTrayPrefs = showToday
 
 	core.onTick = func(live collector.Live) {
 		mygo.RunOnMain(func() {

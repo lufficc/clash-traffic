@@ -304,6 +304,14 @@ const ko: Dict = {
   "default": "기본값",
   "the running core": "실행 중인 코어",
   "set by hand": "수동",
+  "Checking…": "확인 중…",
+  "Refresh": "새로고침",
+  "Current": "현재",
+  "Switch": "전환",
+  "Unreachable": "연결 불가",
+  "Switched to {endpoint}": "{endpoint}(으)로 전환했습니다",
+  "Releases": "릴리스",
+  "Report an issue": "문제 신고",
 };
 
 export default ko;

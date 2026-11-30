@@ -14,6 +14,19 @@ export interface AboutInfo {
   updates: UpdateInfo;
 }
 
+export interface Candidate {
+  endpoint: string;
+  kind: Kind;
+  address: string;
+  source: string;
+  reachable: boolean;
+  version: string;
+  conns: number;
+  upTotal: number;
+  downTotal: number;
+  error: string;
+}
+
 /** ClashMode is how the app finds the Clash core. */
 export type ClashMode = "auto" | "manual";
 
@@ -57,12 +70,6 @@ export interface DeviceTotal {
   up: number;
   down: number;
   conns: number;
-}
-
-export interface Endpoint {
-  kind: Kind;
-  address: string;
-  source: string;
 }
 
 export interface Item {
@@ -384,13 +391,23 @@ export const Traffic = {
 
 /** Monitor watches the Clash core. */
 export const Monitor = {
-  /** Candidates lists the controllers automatic detection tries. */
-  candidates(): Promise<Endpoint[]> {
+  /**
+   * Candidates lists the controllers automatic detection tries, probed for
+   * whether a core answers there.
+   */
+  candidates(): Promise<Candidate[]> {
     return call("Monitor.Candidates");
   },
   /** CloseConnection closes an open connection. */
   closeConnection(id: string): Promise<void> {
     return call("Monitor.CloseConnection", id);
+  },
+  /**
+   * Connect switches to a specific candidate endpoint for this session
+   * without leaving automatic mode.
+   */
+  connect(endpoint: string): Promise<void> {
+    return call("Monitor.Connect", endpoint);
   },
   /** Live returns the latest snapshot of every open connection. */
   live(): Promise<Live> {

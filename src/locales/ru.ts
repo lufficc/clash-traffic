@@ -334,6 +334,14 @@ const ru: Dict = {
   "default": "по умолчанию",
   "the running core": "запущенное ядро",
   "set by hand": "вручную",
+  "Checking…": "Проверка…",
+  "Refresh": "Обновить",
+  "Current": "Текущее",
+  "Switch": "Переключить",
+  "Unreachable": "Недоступно",
+  "Switched to {endpoint}": "Переключено на {endpoint}",
+  "Releases": "Релизы",
+  "Report an issue": "Сообщить о проблеме",
 };
 
 export default ru;

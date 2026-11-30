@@ -371,3 +371,47 @@ func TestFirstConnectionAfterRestart(t *testing.T) {
 		}
 	}
 }
+
+// Switching from one running core to another closes the old core's open
+// sessions and baselines connections already open on the new core so their
+// past bytes are not counted (and switching back does not count twice).
+func TestSwitchCoreBaseline(t *testing.T) {
+	s := &sink{}
+	c := New(s)
+	var closed []string
+	c.OnClose = func(sess sessions.Session) { closed = append(closed, sess.ID) }
+
+	c.Connected("http://127.0.0.1:9090")
+	a := conn("a", "chrome", 10, 100)
+	a.Start = t0
+	c.Tick(t0.Add(time.Minute), &clash.Snapshot{UploadTotal: 10, DownloadTotal: 100, Connections: []clash.Conn{a}})
+	if s.total.Down != 100 {
+		t.Fatalf("core A initial: %+v", s.total)
+	}
+
+	// Switch to core B, which already has a long-lived connection that opened
+	// after Clash Traffic launched (Start > New's countFrom) but before switch.
+	c.Connected("http://127.0.0.1:9097")
+	if len(closed) != 1 || closed[0] != "a" {
+		t.Fatalf("old core open session not closed: %v", closed)
+	}
+	b := conn("b", "steam", 500, 5000)
+	b.Start = t0.Add(30 * time.Second)
+	c.Tick(t0.Add(2*time.Minute), &clash.Snapshot{UploadTotal: 500, DownloadTotal: 5000, Connections: []clash.Conn{b}})
+	if s.total.Down != 100 {
+		t.Fatalf("counted past bytes of core B: %+v", s.total)
+	}
+	// Traffic after the switch counts normally.
+	b.Download += 250
+	c.Tick(t0.Add(2*time.Minute+time.Second), &clash.Snapshot{UploadTotal: 500, DownloadTotal: 5250, Connections: []clash.Conn{b}})
+	if s.total.Down != 350 {
+		t.Fatalf("core B delta: %+v, want 350", s.total)
+	}
+
+	// Switching back to core A does not double-count connection a.
+	c.Connected("http://127.0.0.1:9090")
+	c.Tick(t0.Add(3*time.Minute), &clash.Snapshot{UploadTotal: 10, DownloadTotal: 100, Connections: []clash.Conn{a}})
+	if s.total.Down != 350 {
+		t.Fatalf("double-counted core A: %+v, want 350", s.total)
+	}
+}

@@ -77,6 +77,7 @@ type Core struct {
 	mu         sync.Mutex
 	file       settingsFile
 	client     *clash.Client
+	prefer     *clash.Endpoint // explicit candidate chosen for the next connect
 	status     ClashStatus
 	live       collector.Live
 	rates      []RatePoint
@@ -91,6 +92,8 @@ type Core struct {
 	onTick func(collector.Live)
 	// onStatus is called on the poll goroutine when the status changed.
 	onStatus func(ClashStatus)
+	// onTrayPrefs is called when menu bar display preferences change.
+	onTrayPrefs func()
 }
 
 // Init loads the settings and opens the store in the user data directory,
@@ -203,10 +206,48 @@ func (c *Core) relanguage() {
 
 // Reconnect drops the connection to the core, to find it again.
 func (c *Core) Reconnect() {
+	c.mu.Lock()
+	c.prefer = nil
+	c.mu.Unlock()
+	c.triggerReconnect()
+}
+
+func (c *Core) triggerReconnect() {
 	select {
 	case c.reconnect <- struct{}{}:
 	default:
 	}
+}
+
+// ConnectTo switches to a specific candidate endpoint for this session
+// without leaving automatic mode: if that core exits later, automatic
+// detection takes over again.
+func (c *Core) ConnectTo(ctx context.Context, target string) error {
+	ep, err := resolveCandidate(target)
+	if err != nil {
+		return err
+	}
+	cl := clash.NewClient(ep)
+	defer cl.Close()
+	tctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if _, err := cl.Version(tctx); err != nil {
+		return i18n.Errorf("connecting to %s: %w", ep, err)
+	}
+	c.mu.Lock()
+	c.prefer = &ep
+	c.mu.Unlock()
+	c.triggerReconnect()
+	return nil
+}
+
+func resolveCandidate(target string) (clash.Endpoint, error) {
+	for _, ep := range clash.Candidates() {
+		if ep.String() == target {
+			return ep, nil
+		}
+	}
+	return clash.ParseEndpoint(target, "")
 }
 
 // TriggerSync syncs soon, in the background.
@@ -323,10 +364,30 @@ func (c *Core) pollLoop(ctx context.Context) {
 	}
 }
 
-// connect finds the core as the settings say.
+// connect finds the core as the settings say, or connects to an explicitly
+// chosen candidate once.
 func (c *Core) connect(ctx context.Context) (clash.Endpoint, string, error) {
-	f := c.settings()
+	c.mu.Lock()
+	f := c.file
+	prefer := c.prefer
+	c.prefer = nil
+	c.mu.Unlock()
+	if prefer != nil {
+		return connectEndpoint(ctx, *prefer)
+	}
 	return connectWith(ctx, f.ClashMode, f.ClashAddress, f.ClashSecret)
+}
+
+func connectEndpoint(ctx context.Context, ep clash.Endpoint) (clash.Endpoint, string, error) {
+	cl := clash.NewClient(ep)
+	defer cl.Close()
+	tctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	v, err := cl.Version(tctx)
+	if err != nil {
+		return ep, "", i18n.Errorf("connecting to %s: %w", ep, err)
+	}
+	return ep, v, nil
 }
 
 func connectWith(ctx context.Context, mode ClashMode, address, secret string) (clash.Endpoint, string, error) {
@@ -337,15 +398,7 @@ func connectWith(ctx context.Context, mode ClashMode, address, secret string) (c
 	if err != nil {
 		return ep, "", err
 	}
-	cl := clash.NewClient(ep)
-	defer cl.Close()
-	tctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	v, err := cl.Version(tctx)
-	if err != nil {
-		return ep, "", i18n.Errorf("connecting to %s: %w", ep, err)
-	}
-	return ep, v, nil
+	return connectEndpoint(ctx, ep)
 }
 
 // refreshSubs reads the Clash client's subscriptions: the one in use names the
@@ -650,6 +703,9 @@ func (c *Core) SaveSettings(in Settings, password *string) (Settings, error) {
 	}
 	if in.HideDock != old.HideDock {
 		updateDock(nil)
+	}
+	if (in.TraySpeed != old.TraySpeed || in.TrayTodayProxy != old.TrayTodayProxy) && c.onTrayPrefs != nil {
+		c.onTrayPrefs()
 	}
 	if in.SessionDays != old.SessionDays {
 		if err := c.sessions.Cleanup(in.SessionDays); err != nil {

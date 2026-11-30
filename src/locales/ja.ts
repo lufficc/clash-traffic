@@ -304,6 +304,14 @@ const ja: Dict = {
   "default": "デフォルト",
   "the running core": "実行中のコア",
   "set by hand": "手動",
+  "Checking…": "確認中…",
+  "Refresh": "更新",
+  "Current": "接続中",
+  "Switch": "切り替え",
+  "Unreachable": "接続不可",
+  "Switched to {endpoint}": "{endpoint} に切り替えました",
+  "Releases": "リリース",
+  "Report an issue": "問題を報告",
 };
 
 export default ja;
