@@ -2,6 +2,15 @@
 
 每个版本的说明也会显示在应用的更新窗口中。
 
+## 0.1.8
+
+- **Multiple Clash cores**: Auto mode now probes all candidate controllers and prefers the core actively carrying traffic when more than one is running. Settings → Clash connection → Search order shows each candidate's status and lets you switch to another core without leaving Auto mode. (#10)
+  **多内核自动检测与切换**：自动模式会探测所有候选控制接口，在多个内核同时运行时优先选择正在承载流量的活跃内核；「设置 → Clash 连接 → 检测顺序」现展示各候选端状态，并支持直接切换内核而不脱离自动模式。（#10）
+- **Custom billing periods**: Custom → "Count days…" computes inclusive date ranges forward or backward from a base date (e.g. a 30-day billing cycle), and the app remembers your selected time range and calculator settings across restarts. Settings also adds links to GitHub, Releases and Issues. (#6, #9)
+  **自定义计费周期**：「自定义 → 按天数计算…」支持按基准日期往前或往后推算闭区间天数，并记住上次选择的时间范围、自定义日期与计算参数；设置页新增 GitHub 仓库、版本发布与问题反馈链接。（#6、#9）
+- **macOS**: Settings → This computer → "Show today's proxy traffic in the menu bar" shows today's proxy traffic total next to the menu bar icon (alone or alongside the download speed) and keeps displaying it while disconnected. (#8)
+  **macOS**：「设置 → 本机」新增「在菜单栏显示今日代理总量」，可单独显示或与下载速度一同显示，并在控制器断开时保留当日累计代理流量。（#8）
+
 ## 0.1.7
 
 - **macOS**: Settings → This computer → "Hide the Dock icon when the window is closed": closed, the app counts in the menu bar only; its icon opens the window, and the Dock icon with it. Off by default. Windows and Linux already work this way: closing the window leaves only the tray icon.
