@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { Card, FilterBar, toQuery, type PageProps } from "../app";
+import { BarTrack } from "../components/charts";
 import { errorText, useEventValue, useReport } from "../lib/hooks";
 import { ago, bytes, count, osName, percent, rate } from "../lib/format";
 import { t, tn } from "../lib/i18n";
@@ -80,10 +81,7 @@ export function DevicesPage({ filters, setFilters, go, notify, status }: PagePro
                     : `${t("Offline")} · ${t("Data updated {ago}", { ago: ago(d.device.updated) })}`}
                 </div>
                 <div class="device-total">{bytes(sum)}</div>
-                <div class="bar-track wide">
-                  {d.down > 0 && <span class="bar-fill s-down" style={{ width: `${Math.max(0.4, (d.down / max) * 100)}%` }} />}
-                  {d.up > 0 && <span class="bar-fill s-up" style={{ width: `${Math.max(0.4, (d.up / max) * 100)}%` }} />}
-                </div>
+                <BarTrack down={d.down} up={d.up} proxyDown={d.proxyDown} proxyUp={d.proxyUp} max={max} splitRoute={filters.route === ""} wide />
                 <dl class="kv">
                   <dt>{t("Download / upload")}</dt>
                   <dd>

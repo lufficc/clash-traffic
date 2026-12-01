@@ -20,7 +20,9 @@
 
   /* Chart series: palette slots 1 and 2, validated against --surface. */
   --s-down: #2a78d6;
+  --s-down-direct: #8ec2f6;
   --s-up: #eb6834;
+  --s-up-direct: #f6b38b;
 
   /* Status, always with a label. */
   --good: #0ca30c;
@@ -60,7 +62,9 @@
     --grid: #2a2d34;
     --baseline: #3a3d45;
     --s-down: #3987e5;
+    --s-down-direct: #92c5f9;
     --s-up: #d95926;
+    --s-up-direct: #f3b18a;
     --ok-text: #3fc23f;
     --error-text: #f07272;
     --warning-bg: #33290f;
@@ -624,10 +628,20 @@ button.stat.active {
   stroke: var(--s-down);
   background: var(--s-down);
 }
+.s-down-direct {
+  fill: var(--s-down-direct);
+  stroke: var(--s-down-direct);
+  background: var(--s-down-direct);
+}
 .s-up {
   fill: var(--s-up);
   stroke: var(--s-up);
   background: var(--s-up);
+}
+.s-up-direct {
+  fill: var(--s-up-direct);
+  stroke: var(--s-up-direct);
+  background: var(--s-up-direct);
 }
 
 .chart {
@@ -640,7 +654,9 @@ button.stat.active {
 }
 /* Columns are fills only; lines (.stroke) keep their series color. */
 .chart path.s-down:not(.stroke),
-.chart path.s-up:not(.stroke) {
+.chart path.s-down-direct:not(.stroke),
+.chart path.s-up:not(.stroke),
+.chart path.s-up-direct:not(.stroke) {
   stroke: none;
 }
 .chart .dim path {
@@ -708,7 +724,8 @@ button.stat.active {
 
 .legend {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   color: var(--text-2);
 }
 .legend-item {
@@ -779,7 +796,7 @@ button.stat.active {
 .bar-track {
   grid-area: track;
   display: flex;
-  gap: 2px;
+  gap: 1px;
   height: 6px;
   min-width: 0;
 }
@@ -790,10 +807,9 @@ button.stat.active {
 .bar-fill {
   display: block;
   height: 100%;
-  border-radius: 0 3px 3px 0;
   min-width: 2px;
 }
-.bar-fill + .bar-fill {
+.bar-fill:last-child {
   border-radius: 0 3px 3px 0;
 }
 .bar-fill:not(:last-child) {

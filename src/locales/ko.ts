@@ -312,6 +312,12 @@ const ko: Dict = {
   "Switched to {endpoint}": "{endpoint}(으)로 전환했습니다",
   "Releases": "릴리스",
   "Report an issue": "문제 신고",
+  "Proxy download": "프록시 다운로드",
+  "Direct download": "직접 다운로드",
+  "Proxy upload": "프록시 업로드",
+  "Direct upload": "직접 업로드",
+  "Proxy: download {down} · upload {up}": "프록시: 다운로드 {down} · 업로드 {up}",
+  "Direct: download {down} · upload {up}": "직접: 다운로드 {down} · 업로드 {up}",
 };
 
 export default ko;

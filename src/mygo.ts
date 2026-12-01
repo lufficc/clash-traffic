@@ -69,6 +69,8 @@ export interface DeviceTotal {
   self: boolean;
   up: number;
   down: number;
+  proxyUp: number;
+  proxyDown: number;
   conns: number;
 }
 
@@ -76,6 +78,8 @@ export interface Item {
   name: string;
   up: number;
   down: number;
+  proxyUp: number;
+  proxyDown: number;
   conns: number;
   detail: string;
 }
@@ -157,6 +161,8 @@ export interface Point {
   t: number;
   up: number;
   down: number;
+  proxyUp: number;
+  proxyDown: number;
 }
 
 export interface Query {
@@ -311,6 +317,8 @@ export interface SubDevice {
   device: string;
   up: number;
   down: number;
+  proxyUp: number;
+  proxyDown: number;
 }
 
 export interface SubInfo {

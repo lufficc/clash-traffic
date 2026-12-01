@@ -6,17 +6,23 @@ import { byteTicks, bytes, clock, dayLabel, hourLabel, percent, rate } from "../
 import { lang, t, tn } from "../lib/i18n";
 import { nameLabel } from "../lib/names";
 
-/** The two series every chart shows, with their palette slots; t() shows
- * their labels. */
+/** The series charts show, with their palette slots; t() shows their labels. */
 export const SERIES = {
   down: { label: "Download", cls: "s-down" },
   up: { label: "Upload", cls: "s-up" },
+  proxyDown: { label: "Proxy download", cls: "s-down" },
+  directDown: { label: "Direct download", cls: "s-down-direct" },
+  proxyUp: { label: "Proxy upload", cls: "s-up" },
+  directUp: { label: "Direct upload", cls: "s-up-direct" },
 } as const;
 
-export function Legend({ kind = "rect" }: { kind?: "rect" | "line" }) {
+export type SeriesKey = keyof typeof SERIES;
+
+export function Legend({ kind = "rect", splitRoute = false }: { kind?: "rect" | "line"; splitRoute?: boolean }) {
+  const keys: SeriesKey[] = splitRoute ? ["proxyDown", "directDown", "proxyUp", "directUp"] : ["down", "up"];
   return (
     <div class="legend" aria-hidden="true">
-      {(["down", "up"] as const).map((k) => (
+      {keys.map((k) => (
         <span class="legend-item" key={k}>
           <span class={`key key-${kind} ${SERIES[k].cls}`} />
           {t(SERIES[k].label)}
@@ -31,8 +37,12 @@ function roundedTop(x: number, y: number, w: number, h: number, r: number): stri
   return `M${x},${y + h}V${y + r}A${r},${r} 0 0 1 ${x + r},${y}H${x + w - r}A${r},${r} 0 0 1 ${x + w},${y + r}V${y + h}Z`;
 }
 
-function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ComponentChildren }) {
-  const left = Math.min(Math.max(x + 12, 0), Math.max(0, width - 190));
+function flatRect(x: number, y: number, w: number, h: number): string {
+  return `M${x},${y}h${w}v${h}h${-w}Z`;
+}
+
+function Tooltip({ x, y, width, wide = false, children }: { x: number; y: number; width: number; wide?: boolean; children: ComponentChildren }) {
+  const left = Math.min(Math.max(x + 12, 0), Math.max(0, width - (wide ? 240 : 190)));
   return (
     <div class="tooltip" style={{ left: `${left}px`, top: `${Math.max(0, y)}px` }}>
       {children}
@@ -40,7 +50,7 @@ function Tooltip({ x, y, width, children }: { x: number; y: number; width: numbe
   );
 }
 
-function TipRow({ k, value }: { k: "down" | "up"; value: string }) {
+function TipRow({ k, value }: { k: SeriesKey; value: string }) {
   return (
     <div class="tip-row">
       <span class={`key key-line ${SERIES[k].cls}`} />
@@ -52,8 +62,8 @@ function TipRow({ k, value }: { k: "down" | "up"; value: string }) {
 
 const PAD = { top: 12, right: 8, bottom: 26, left: 68 };
 
-/** Download and upload of each bucket of time, stacked. */
-export function ColumnChart({ points, bucket, height = 230 }: { points: Point[]; bucket: string; height?: number }) {
+/** Download and upload of each bucket of time, stacked (optionally split into proxy and direct). */
+export function ColumnChart({ points, bucket, height = 230, splitRoute = false }: { points: Point[]; bucket: string; height?: number; splitRoute?: boolean }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const plotW = Math.max(0, width - PAD.left - PAD.right);
@@ -83,16 +93,40 @@ export function ColumnChart({ points, bucket, height = 230 }: { points: Point[];
           ))}
           {points.map((p, i) => {
             const x = PAD.left + i * band + (band - barW) / 2;
-            const dh = h(p.down);
-            const uh = h(p.up);
-            const gap = dh >= 1 && uh >= 1 ? 2 : 0;
             const dim = hover != null && hover !== i;
+            let segs: { cls: string; y: number; h: number }[];
+            if (splitRoute) {
+              const pdh = h(p.proxyDown);
+              const ddh = h(Math.max(0, p.down - p.proxyDown));
+              const puh = h(p.proxyUp);
+              const duh = h(Math.max(0, p.up - p.proxyUp));
+              const downH = pdh + ddh;
+              const upH = puh + duh;
+              const gap = downH >= 1 && upH >= 1 ? 2 : 0;
+              segs = [
+                { cls: SERIES.proxyDown.cls, y: base - pdh, h: pdh },
+                { cls: SERIES.directDown.cls, y: base - pdh - ddh, h: ddh },
+                { cls: SERIES.proxyUp.cls, y: base - downH - gap - puh, h: puh },
+                { cls: SERIES.directUp.cls, y: base - downH - gap - puh - duh, h: duh },
+              ].filter((s) => s.h > 0);
+            } else {
+              const dh = h(p.down);
+              const uh = h(p.up);
+              const gap = dh >= 1 && uh >= 1 ? 2 : 0;
+              segs = [
+                { cls: SERIES.down.cls, y: base - dh, h: dh },
+                { cls: SERIES.up.cls, y: base - dh - gap - uh, h: uh },
+              ].filter((s) => s.h > 0);
+            }
             return (
               <g key={p.t} class={dim ? "dim" : undefined}>
-                {dh > 0 && (
-                  <path class={SERIES.down.cls} d={uh >= 1 ? `M${x},${base - dh}h${barW}v${dh}h${-barW}Z` : roundedTop(x, base - dh, barW, dh, 4)} />
-                )}
-                {uh > 0 && <path class={SERIES.up.cls} d={roundedTop(x, base - dh - gap - uh, barW, uh, 4)} />}
+                {segs.map((s, idx) => (
+                  <path
+                    key={s.cls}
+                    class={s.cls}
+                    d={idx === segs.length - 1 ? roundedTop(x, s.y, barW, s.h, 4) : flatRect(x, s.y, barW, s.h)}
+                  />
+                ))}
                 {i % every === 0 && (
                   <text class="axis" x={x + barW / 2} y={base + 16} text-anchor="middle">
                     {label(p.t)}
@@ -120,10 +154,21 @@ export function ColumnChart({ points, bucket, height = 230 }: { points: Point[];
         </svg>
       )}
       {hp && hover != null && (
-        <Tooltip x={PAD.left + hover * band + band / 2} y={PAD.top} width={width}>
+        <Tooltip x={PAD.left + hover * band + band / 2} y={PAD.top} width={width} wide={splitRoute}>
           <div class="tip-title">{bucket === "hour" ? `${new Date(hp.t).toLocaleDateString(lang())} ${label(hp.t)}` : new Date(hp.t).toLocaleDateString(lang())}</div>
-          <TipRow k="down" value={bytes(hp.down)} />
-          <TipRow k="up" value={bytes(hp.up)} />
+          {splitRoute ? (
+            <>
+              <TipRow k="proxyDown" value={bytes(hp.proxyDown)} />
+              <TipRow k="directDown" value={bytes(Math.max(0, hp.down - hp.proxyDown))} />
+              <TipRow k="proxyUp" value={bytes(hp.proxyUp)} />
+              <TipRow k="directUp" value={bytes(Math.max(0, hp.up - hp.proxyUp))} />
+            </>
+          ) : (
+            <>
+              <TipRow k="down" value={bytes(hp.down)} />
+              <TipRow k="up" value={bytes(hp.up)} />
+            </>
+          )}
         </Tooltip>
       )}
     </div>
@@ -203,6 +248,42 @@ export function RateChart({ points, height = 190, span = 300_000 }: { points: Ra
   );
 }
 
+/** A horizontal stacked bar for download and upload (optionally split into proxy and direct). */
+export function BarTrack({
+  down,
+  up,
+  proxyDown = 0,
+  proxyUp = 0,
+  max,
+  splitRoute = false,
+  wide = false,
+}: {
+  down: number;
+  up: number;
+  proxyDown?: number;
+  proxyUp?: number;
+  max: number;
+  splitRoute?: boolean;
+  wide?: boolean;
+}) {
+  const segs: { cls: string; value: number }[] = splitRoute
+    ? [
+        { cls: SERIES.proxyDown.cls, value: proxyDown },
+        { cls: SERIES.directDown.cls, value: Math.max(0, down - proxyDown) },
+        { cls: SERIES.proxyUp.cls, value: proxyUp },
+        { cls: SERIES.directUp.cls, value: Math.max(0, up - proxyUp) },
+      ]
+    : [
+        { cls: SERIES.down.cls, value: down },
+        { cls: SERIES.up.cls, value: up },
+      ];
+  return (
+    <span class={`bar-track${wide ? " wide" : ""}`}>
+      {segs.map((s) => s.value > 0 && <span key={s.cls} class={`bar-fill ${s.cls}`} style={{ width: `${Math.max(0.4, (s.value / max) * 100)}%` }} />)}
+    </span>
+  );
+}
+
 /** A ranked list of names with their traffic, one bar each. */
 export function BarList({
   items,
@@ -213,6 +294,7 @@ export function BarList({
   describe,
   labelOf = (i) => nameLabel(i.name) || "—",
   canSelect = () => true,
+  splitRoute = false,
 }: {
   items: Item[];
   total: number;
@@ -224,6 +306,7 @@ export function BarList({
   labelOf?: (item: Item) => string;
   /** Whether picking an item filters by it. */
   canSelect?: (item: Item) => boolean;
+  splitRoute?: boolean;
 }) {
   if (!items.length) return <div class="empty">{empty ?? t("No data yet")}</div>;
   const max = items.reduce((m, i) => Math.max(m, i.up + i.down), 0) || 1;
@@ -231,6 +314,16 @@ export function BarList({
     <ul class="barlist">
       {items.map((it) => {
         const sum = it.up + it.down;
+        const tip = splitRoute
+          ? [
+              describe ? describe(it) : "",
+              t("Proxy: download {down} · upload {up}", { down: bytes(it.proxyDown), up: bytes(it.proxyUp) }),
+              t("Direct: download {down} · upload {up}", { down: bytes(Math.max(0, it.down - it.proxyDown)), up: bytes(Math.max(0, it.up - it.proxyUp)) }),
+              tn("{n} connections", it.conns),
+            ]
+              .filter(Boolean)
+              .join("\n")
+          : `${describe ? describe(it) + "\n" : ""}${t("Download {down} · upload {up}", { down: bytes(it.down), up: bytes(it.up) })} · ${tn("{n} connections", it.conns)}`;
         return (
           <li key={it.name}>
             <button
@@ -238,15 +331,12 @@ export function BarList({
               class={`bar-row${selected === it.name ? " selected" : ""}`}
               disabled={!onSelect || !canSelect(it)}
               onClick={() => onSelect?.(it.name)}
-              title={`${describe ? describe(it) + "\n" : ""}${t("Download {down} · upload {up}", { down: bytes(it.down), up: bytes(it.up) })} · ${tn("{n} connections", it.conns)}`}
+              title={tip}
             >
               <span class="bar-name">{labelOf(it)}</span>
               <span class="bar-value">{bytes(sum)}</span>
               <span class="bar-share">{percent(sum, total)}</span>
-              <span class="bar-track">
-                {it.down > 0 && <span class="bar-fill s-down" style={{ width: `${Math.max(0.4, (it.down / max) * 100)}%` }} />}
-                {it.up > 0 && <span class="bar-fill s-up" style={{ width: `${Math.max(0.4, (it.up / max) * 100)}%` }} />}
-              </span>
+              <BarTrack down={it.down} up={it.up} proxyDown={it.proxyDown} proxyUp={it.proxyUp} max={max} splitRoute={splitRoute} />
             </button>
           </li>
         );

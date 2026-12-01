@@ -1,4 +1,5 @@
 import { Card, FilterBar, toQuery, type PageProps } from "../app";
+import { BarTrack } from "../components/charts";
 import { useReport } from "../lib/hooks";
 import { bytes, dateTime, percent } from "../lib/format";
 import { lang, t, tn, tx } from "../lib/i18n";
@@ -12,7 +13,7 @@ interface SubView {
   inUse: string[]; // the devices using it now
   up: number;
   down: number;
-  devices: { id: string; name: string; up: number; down: number }[];
+  devices: { id: string; name: string; up: number; down: number; proxyUp: number; proxyDown: number }[];
 }
 
 /** The subscriptions of every device, with the provider's usage and ours. */
@@ -40,7 +41,7 @@ function subViews(report: Report): SubView[] {
     v.down = it.down;
   }
   for (const sd of report.subDevices) {
-    view(sd.sub).devices.push({ id: sd.device, name: names.get(sd.device) ?? sd.device, up: sd.up, down: sd.down });
+    view(sd.sub).devices.push({ id: sd.device, name: names.get(sd.device) ?? sd.device, up: sd.up, down: sd.down, proxyUp: sd.proxyUp, proxyDown: sd.proxyDown });
   }
   return [...views.values()].sort((a, b) => {
     const rank = (v: SubView) => (v.name === "" ? 2 : v.inUse.length ? 0 : 1);
@@ -73,7 +74,7 @@ export function SubsPage({ filters, setFilters, go }: PageProps) {
         {report && !views.length && <div class="placeholder">{t("No subscriptions yet: make sure your Clash client has imported one.")}</div>}
         <div class="sub-grid">
           {views.map((v) => (
-            <SubCard key={v.name} v={v} total={counted} onShow={() => show(v.name)} />
+            <SubCard key={v.name} v={v} total={counted} splitRoute={filters.route === ""} onShow={() => show(v.name)} />
           ))}
         </div>
       </div>
@@ -81,7 +82,7 @@ export function SubsPage({ filters, setFilters, go }: PageProps) {
   );
 }
 
-function SubCard({ v, total, onShow }: { v: SubView; total: number; onShow: () => void }) {
+function SubCard({ v, total, splitRoute, onShow }: { v: SubView; total: number; splitRoute: boolean; onShow: () => void }) {
   const sum = v.up + v.down;
   const max = v.devices.reduce((m, d) => Math.max(m, d.up + d.down), 0) || 1;
   return (
@@ -115,10 +116,7 @@ function SubCard({ v, total, onShow }: { v: SubView; total: number; onShow: () =
               <li key={d.id}>
                 <span class="bar-name">{d.name}</span>
                 <span class="bar-value">{bytes(d.up + d.down)}</span>
-                <span class="bar-track">
-                  {d.down > 0 && <span class="bar-fill s-down" style={{ width: `${Math.max(0.4, (d.down / max) * 100)}%` }} />}
-                  {d.up > 0 && <span class="bar-fill s-up" style={{ width: `${Math.max(0.4, (d.up / max) * 100)}%` }} />}
-                </span>
+                <BarTrack down={d.down} up={d.up} proxyDown={d.proxyDown} proxyUp={d.proxyUp} max={max} splitRoute={splitRoute} />
               </li>
             ))}
           </ul>

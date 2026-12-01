@@ -15,6 +15,7 @@ export function Overview(props: PageProps) {
   const { query, live } = toQuery(filters, { limit: 8 });
   const { report, loading, error } = useReport(query, live);
   const [table, setTable] = useState(false);
+  const splitRoute = filters.route === "";
   const total = report ? report.up + report.down : 0;
   const unknown = report?.apps.filter((a) => UNKNOWN_APPS.has(a.name)).reduce((s, a) => s + a.up + a.down, 0) ?? 0;
 
@@ -53,22 +54,22 @@ export function Overview(props: PageProps) {
           title={t("Traffic over time")}
           extra={
             <div class="card-tools">
-              <Legend />
+              <Legend splitRoute={splitRoute} />
               <button type="button" class="ghost small" onClick={() => setTable(!table)}>
                 {table ? t("Chart") : t("Table")}
               </button>
             </div>
           }
         >
-          {report && (table ? <SeriesTable report={report} /> : <ColumnChart points={report.series} bucket={report.bucket} />)}
+          {report && (table ? <SeriesTable report={report} splitRoute={splitRoute} /> : <ColumnChart points={report.series} bucket={report.bucket} splitRoute={splitRoute} />)}
         </Card>
 
         <div class="grid-2">
           <Card title={t("Apps")} extra={<MoreLink onClick={() => go("apps")} n={report?.appCount ?? 0} />}>
-            <BarList items={report?.apps ?? []} total={report?.appsTotal ?? 0} selected={filters.app} onSelect={(app) => setFilters({ app: filters.app === app ? "" : app })} describe={(i) => i.detail} />
+            <BarList items={report?.apps ?? []} total={report?.appsTotal ?? 0} selected={filters.app} onSelect={(app) => setFilters({ app: filters.app === app ? "" : app })} describe={(i) => i.detail} splitRoute={splitRoute} />
           </Card>
           <Card title={filters.groupDomain ? t("Domains") : t("Hosts")} extra={<MoreLink onClick={() => go("hosts")} n={report?.hostCount ?? 0} />}>
-            <BarList items={report?.hosts ?? []} total={report?.hostsTotal ?? 0} selected={filters.host} onSelect={(host) => setFilters({ host: filters.host === host ? "" : host })} />
+            <BarList items={report?.hosts ?? []} total={report?.hostsTotal ?? 0} selected={filters.host} onSelect={(host) => setFilters({ host: filters.host === host ? "" : host })} splitRoute={splitRoute} />
           </Card>
           <Card title={t("Proxy nodes")}>
             <BarList
@@ -78,6 +79,7 @@ export function Overview(props: PageProps) {
               labelOf={chainLabel}
               canSelect={(i) => i.name !== ""}
               onSelect={(chain) => setFilters({ chain: filters.chain === chain ? "" : chain })}
+              splitRoute={splitRoute}
             />
           </Card>
           <Card title={t("Subscriptions")} extra={<MoreLink onClick={() => go("subs")} />}>
@@ -87,11 +89,12 @@ export function Overview(props: PageProps) {
               selected={filters.sub ?? undefined}
               labelOf={(i) => subLabel(i.name)}
               onSelect={(sub) => setFilters({ sub: filters.sub === sub ? null : sub })}
+              splitRoute={splitRoute}
             />
           </Card>
           <Card title={t("Devices")} extra={<MoreLink onClick={() => go("devices")} />}>
             <BarList
-              items={(report?.devices ?? []).map((d) => ({ name: d.device.id, up: d.up, down: d.down, conns: d.conns, detail: "" }))}
+              items={(report?.devices ?? []).map((d) => ({ name: d.device.id, up: d.up, down: d.down, proxyUp: d.proxyUp, proxyDown: d.proxyDown, conns: d.conns, detail: "" }))}
               total={(report?.devices ?? []).reduce((s, d) => s + d.up + d.down, 0)}
               selected={filters.device}
               onSelect={(id) => setFilters({ device: filters.device === id ? "" : id })}
@@ -100,6 +103,7 @@ export function Overview(props: PageProps) {
                 return d ? `${d.device.name}${d.self ? t(" (this computer)") : ""}` : i.name;
               }}
               describe={(i) => osName(report?.devices.find((x) => x.device.id === i.name)?.device.os ?? "")}
+              splitRoute={splitRoute}
             />
           </Card>
         </div>
@@ -146,7 +150,7 @@ function MoreLink({ onClick, n }: { onClick: () => void; n?: number }) {
   );
 }
 
-function SeriesTable({ report }: { report: Report }) {
+function SeriesTable({ report, splitRoute }: { report: Report; splitRoute: boolean }) {
   const label = report.bucket === "hour" ? hourLabel : dayLabel;
   return (
     <div class="table-wrap short">
@@ -154,8 +158,19 @@ function SeriesTable({ report }: { report: Report }) {
         <thead>
           <tr>
             <th>{report.bucket === "hour" ? t("Time") : t("Date")}</th>
-            <th class="num">{t("Download")}</th>
-            <th class="num">{t("Upload")}</th>
+            {splitRoute ? (
+              <>
+                <th class="num">{t("Proxy download")}</th>
+                <th class="num">{t("Direct download")}</th>
+                <th class="num">{t("Proxy upload")}</th>
+                <th class="num">{t("Direct upload")}</th>
+              </>
+            ) : (
+              <>
+                <th class="num">{t("Download")}</th>
+                <th class="num">{t("Upload")}</th>
+              </>
+            )}
             <th class="num">{t("Total")}</th>
           </tr>
         </thead>
@@ -165,8 +180,19 @@ function SeriesTable({ report }: { report: Report }) {
             .map((p) => (
               <tr key={p.t}>
                 <td>{label(p.t)}</td>
-                <td class="num">{bytes(p.down)}</td>
-                <td class="num">{bytes(p.up)}</td>
+                {splitRoute ? (
+                  <>
+                    <td class="num">{bytes(p.proxyDown)}</td>
+                    <td class="num">{bytes(Math.max(0, p.down - p.proxyDown))}</td>
+                    <td class="num">{bytes(p.proxyUp)}</td>
+                    <td class="num">{bytes(Math.max(0, p.up - p.proxyUp))}</td>
+                  </>
+                ) : (
+                  <>
+                    <td class="num">{bytes(p.down)}</td>
+                    <td class="num">{bytes(p.up)}</td>
+                  </>
+                )}
                 <td class="num">{bytes(p.up + p.down)}</td>
               </tr>
             ))}

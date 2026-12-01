@@ -342,6 +342,12 @@ const ru: Dict = {
   "Switched to {endpoint}": "Переключено на {endpoint}",
   "Releases": "Релизы",
   "Report an issue": "Сообщить о проблеме",
+  "Proxy download": "Скачивание (прокси)",
+  "Direct download": "Скачивание (напрямую)",
+  "Proxy upload": "Отправка (прокси)",
+  "Direct upload": "Отправка (напрямую)",
+  "Proxy: download {down} · upload {up}": "Прокси: скачано {down} · отправлено {up}",
+  "Direct: download {down} · upload {up}": "Напрямую: скачано {down} · отправлено {up}",
 };
 
 export default ru;

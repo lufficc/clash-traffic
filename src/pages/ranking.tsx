@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { Card, FilterBar, toQuery, type PageProps } from "../app";
-import { BarList, ColumnChart, Legend } from "../components/charts";
+import { BarList, BarTrack, ColumnChart, Legend } from "../components/charts";
 import { chainLabel } from "./overview";
 import { errorText, useReport } from "../lib/hooks";
 import { bytes, count, percent } from "../lib/format";
@@ -21,6 +21,7 @@ export function Ranking({ kind, ...props }: PageProps & { kind: "apps" | "hosts"
   const { report, loading, error } = useReport(query, live);
 
   const isApps = kind === "apps";
+  const splitRoute = filters.route === "";
   const items = (isApps ? report?.apps : report?.hosts) ?? [];
   const itemCount = (isApps ? report?.appCount : report?.hostCount) ?? 0;
   const selected = isApps ? filters.app : filters.host;
@@ -90,11 +91,15 @@ export function Ranking({ kind, ...props }: PageProps & { kind: "apps" | "hosts"
                       <td class="num">{bytes(it.down)}</td>
                       <td class="num">{bytes(it.up)}</td>
                       <td class="num strong">{bytes(sum)}</td>
-                      <td class="bar-col">
-                        <span class="bar-track">
-                          {it.down > 0 && <span class="bar-fill s-down" style={{ width: `${Math.max(0.4, (it.down / max) * 100)}%` }} />}
-                          {it.up > 0 && <span class="bar-fill s-up" style={{ width: `${Math.max(0.4, (it.up / max) * 100)}%` }} />}
-                        </span>
+                      <td
+                        class="bar-col"
+                        title={
+                          splitRoute
+                            ? `${t("Proxy: download {down} · upload {up}", { down: bytes(it.proxyDown), up: bytes(it.proxyUp) })}\n${t("Direct: download {down} · upload {up}", { down: bytes(Math.max(0, it.down - it.proxyDown)), up: bytes(Math.max(0, it.up - it.proxyUp)) })}`
+                            : undefined
+                        }
+                      >
+                        <BarTrack down={it.down} up={it.up} proxyDown={it.proxyDown} proxyUp={it.proxyUp} max={max} splitRoute={splitRoute} />
                       </td>
                       <td class="num">{percent(sum, grand)}</td>
                       <td class="num">{count(it.conns)}</td>
@@ -125,8 +130,8 @@ export function Ranking({ kind, ...props }: PageProps & { kind: "apps" | "hosts"
                     <strong>{count(report.conns)}</strong>
                   </div>
                 </div>
-                <Legend />
-                <ColumnChart points={report.series} bucket={report.bucket} height={170} />
+                <Legend splitRoute={splitRoute} />
+                <ColumnChart points={report.series} bucket={report.bucket} height={170} splitRoute={splitRoute} />
               </Card>
               <Card
                 title={
@@ -138,6 +143,7 @@ export function Ranking({ kind, ...props }: PageProps & { kind: "apps" | "hosts"
                 <BarList
                   items={(isApps ? report.hosts : report.apps).slice(0, 40)}
                   total={isApps ? report.hostsTotal : report.appsTotal}
+                  splitRoute={splitRoute}
                   onSelect={(name) => {
                     setFilters(isApps ? { host: name } : { app: name });
                     props.go(isApps ? "hosts" : "apps");
@@ -148,7 +154,7 @@ export function Ranking({ kind, ...props }: PageProps & { kind: "apps" | "hosts"
                 {isApps ? t("See its access log") : t("See the access log of this host")} ›
               </button>
               <Card title={t("Nodes it went through")}>
-                <BarList items={report.chains} total={report.chainsTotal} labelOf={chainLabel} />
+                <BarList items={report.chains} total={report.chainsTotal} labelOf={chainLabel} splitRoute={splitRoute} />
               </Card>
             </>
           ) : (

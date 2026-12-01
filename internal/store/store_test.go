@@ -266,3 +266,36 @@ func TestSubsAndVersion1Files(t *testing.T) {
 		t.Fatalf("device subs: %+v", d[0])
 	}
 }
+
+func TestProxyDirectBreakdown(t *testing.T) {
+	s, err := Open(t.TempDir(), DeviceInfo{ID: "mac", Name: "MacBook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := hourOf(time.Now())
+	s.Add(Key{Hour: h, App: "Chrome", Host: "google.com", Chain: "HK 01", Sub: "PlanA"}, "", Counter{Up: 10, Down: 100, Conns: 1})
+	s.Add(Key{Hour: h, App: "Chrome", Host: "baidu.com", Chain: "DIRECT"}, "", Counter{Up: 20, Down: 200, Conns: 1})
+	s.Add(Key{Hour: h, App: "Chrome", Host: "ads.example", Chain: "REJECT"}, "", Counter{Up: 1, Down: 2, Conns: 1})
+
+	r := s.Query(Query{From: h * 1000, To: (h + 3600) * 1000})
+	if len(r.Series) != 1 {
+		t.Fatalf("series len = %d", len(r.Series))
+	}
+	pt := r.Series[0]
+	if pt.Up != 31 || pt.Down != 302 || pt.ProxyUp != 10 || pt.ProxyDown != 100 {
+		t.Fatalf("series point = %+v", pt)
+	}
+	if len(r.Apps) != 1 || r.Apps[0].ProxyUp != 10 || r.Apps[0].ProxyDown != 100 || r.Apps[0].Down != 302 {
+		t.Fatalf("apps = %+v", r.Apps)
+	}
+	if len(r.Devices) != 1 || r.Devices[0].ProxyUp != 10 || r.Devices[0].ProxyDown != 100 || r.Devices[0].Down != 302 {
+		t.Fatalf("devices = %+v", r.Devices)
+	}
+	bySub := map[string]SubDevice{}
+	for _, sd := range r.SubDevices {
+		bySub[sd.Sub] = sd
+	}
+	if bySub["PlanA"].ProxyDown != 100 || bySub[""].ProxyDown != 0 || bySub[""].Down != 202 {
+		t.Fatalf("subDevices = %+v", r.SubDevices)
+	}
+}

@@ -312,6 +312,12 @@ const zhHant: Dict = {
   "Switched to {endpoint}": "已切換到 {endpoint}",
   "Releases": "版本發佈",
   "Report an issue": "回報問題",
+  "Proxy download": "代理下載",
+  "Direct download": "直連下載",
+  "Proxy upload": "代理上傳",
+  "Direct upload": "直連上傳",
+  "Proxy: download {down} · upload {up}": "代理：下載 {down} · 上傳 {up}",
+  "Direct: download {down} · upload {up}": "直連：下載 {down} · 上傳 {up}",
 };
 
 export default zhHant;

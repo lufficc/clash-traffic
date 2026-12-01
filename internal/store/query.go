@@ -68,27 +68,33 @@ func RouteOf(chain string) Route {
 
 // Item is a line of a list.
 type Item struct {
-	Name   string `json:"name"`
-	Up     int64  `json:"up"`
-	Down   int64  `json:"down"`
-	Conns  int64  `json:"conns"`
-	Detail string `json:"detail"` // an application's executable
+	Name      string `json:"name"`
+	Up        int64  `json:"up"`
+	Down      int64  `json:"down"`
+	ProxyUp   int64  `json:"proxyUp"`
+	ProxyDown int64  `json:"proxyDown"`
+	Conns     int64  `json:"conns"`
+	Detail    string `json:"detail"` // an application's executable
 }
 
 // Point is the traffic of a bucket of time.
 type Point struct {
-	T    int64 `json:"t"` // unix ms of the start of the bucket
-	Up   int64 `json:"up"`
-	Down int64 `json:"down"`
+	T         int64 `json:"t"` // unix ms of the start of the bucket
+	Up        int64 `json:"up"`
+	Down      int64 `json:"down"`
+	ProxyUp   int64 `json:"proxyUp"`
+	ProxyDown int64 `json:"proxyDown"`
 }
 
 // DeviceTotal is the traffic of a device.
 type DeviceTotal struct {
-	Device DeviceInfo `json:"device"`
-	Self   bool       `json:"self"`
-	Up     int64      `json:"up"`
-	Down   int64      `json:"down"`
-	Conns  int64      `json:"conns"`
+	Device    DeviceInfo `json:"device"`
+	Self      bool       `json:"self"`
+	Up        int64      `json:"up"`
+	Down      int64      `json:"down"`
+	ProxyUp   int64      `json:"proxyUp"`
+	ProxyDown int64      `json:"proxyDown"`
+	Conns     int64      `json:"conns"`
 }
 
 // Report summarizes the traffic a query selects.
@@ -122,10 +128,12 @@ type Report struct {
 
 // SubDevice is the traffic of a subscription on a device.
 type SubDevice struct {
-	Sub    string `json:"sub"`
-	Device string `json:"device"`
-	Up     int64  `json:"up"`
-	Down   int64  `json:"down"`
+	Sub       string `json:"sub"`
+	Device    string `json:"device"`
+	Up        int64  `json:"up"`
+	Down      int64  `json:"down"`
+	ProxyUp   int64  `json:"proxyUp"`
+	ProxyDown int64  `json:"proxyDown"`
 }
 
 type deviceRows struct {
@@ -290,22 +298,32 @@ func (s *Store) Query(q Query) *Report {
 
 	type agg struct {
 		Counter
-		detail string
+		proxyUp   int64
+		proxyDown int64
+		detail    string
 	}
 	apps := map[string]*agg{}
 	hosts := map[string]*agg{}
 	chains := map[string]*agg{}
 	routes := map[string]*agg{}
 	subs := map[string]*agg{}
-	subDevs := map[SubDevice]*Counter{}
-	devTotals := map[string]*Counter{}
-	add := func(m map[string]*agg, name string, c Counter) {
+	type subDevKey struct {
+		sub    string
+		device string
+	}
+	subDevs := map[subDevKey]*agg{}
+	devTotals := map[string]*agg{}
+	add := func(m map[string]*agg, name string, c Counter, proxied bool) {
 		a := m[name]
 		if a == nil {
 			a = &agg{}
 			m[name] = a
 		}
 		a.Add(c)
+		if proxied {
+			a.proxyUp += c.Up
+			a.proxyDown += c.Down
+		}
 	}
 
 	s.dmu.Lock()
@@ -325,38 +343,38 @@ func (s *Store) Query(q Query) *Report {
 				mHost := q.Host == "" || host == q.Host
 				mChain := q.Chain == "" || row.Chain == q.Chain
 				route := RouteOf(row.Chain)
+				proxied := route == RouteProxy
 				mRoute := q.Route == "" || route == q.Route
 				sub := row.Sub
-				if sub == "" && route == RouteProxy {
+				if sub == "" && proxied {
 					sub = SubUnknown
 				}
 				mSub := (q.Sub == "" && !q.NoSub) || sub == q.Sub
 				others := mApp && mHost && mChain // the filters each list respects
 				if others && mRoute && mSub {
-					dt := devTotals[dr.device]
-					if dt == nil {
-						dt = &Counter{}
-						devTotals[dr.device] = dt
-					}
-					dt.Add(row.Counter)
+					add(devTotals, dr.device, row.Counter, proxied)
 				}
 				if !inDevices {
 					continue
 				}
 				if others && mSub {
-					add(routes, string(route), row.Counter)
+					add(routes, string(route), row.Counter, proxied)
 				}
 				if others && mRoute {
-					add(subs, sub, row.Counter)
+					add(subs, sub, row.Counter, proxied)
 					// The devices a subscription's traffic is of: those
 					// picked, as its whole is.
-					k := SubDevice{Sub: sub, Device: dr.device}
+					k := subDevKey{sub: sub, device: dr.device}
 					sd := subDevs[k]
 					if sd == nil {
-						sd = &Counter{}
+						sd = &agg{}
 						subDevs[k] = sd
 					}
 					sd.Add(row.Counter)
+					if proxied {
+						sd.proxyUp += row.Up
+						sd.proxyDown += row.Down
+					}
 				}
 				if !mRoute || !mSub {
 					continue
@@ -368,19 +386,23 @@ func (s *Store) Query(q Query) *Report {
 					if b, ok := bucketOf[row.Hour]; ok {
 						r.Series[b].Up += row.Up
 						r.Series[b].Down += row.Down
+						if proxied {
+							r.Series[b].ProxyUp += row.Up
+							r.Series[b].ProxyDown += row.Down
+						}
 					}
 				}
 				if mHost && mChain {
-					add(apps, row.App, row.Counter)
+					add(apps, row.App, row.Counter, proxied)
 					if a := apps[row.App]; a.detail == "" {
 						a.detail = dr.paths[i][row.App]
 					}
 				}
 				if mApp && mChain {
-					add(hosts, host, row.Counter)
+					add(hosts, host, row.Counter, proxied)
 				}
 				if mApp && mHost {
-					add(chains, row.Chain, row.Counter)
+					add(chains, row.Chain, row.Counter, proxied)
 				}
 			}
 		}
@@ -394,7 +416,10 @@ func (s *Store) Query(q Query) *Report {
 			if filter && search != "" && !Matches(name, search, q.SearchAlso) {
 				continue
 			}
-			items = append(items, Item{Name: name, Up: a.Up, Down: a.Down, Conns: a.Conns, Detail: a.detail})
+			items = append(items, Item{
+				Name: name, Up: a.Up, Down: a.Down, ProxyUp: a.proxyUp, ProxyDown: a.proxyDown,
+				Conns: a.Conns, Detail: a.detail,
+			})
 		}
 		sort.Slice(items, func(i, j int) bool {
 			ti, tj := items[i].Up+items[i].Down, items[j].Up+items[j].Down
@@ -424,7 +449,9 @@ func (s *Store) Query(q Query) *Report {
 	r.Routes, _ = list(routes, false, len(routes))
 	r.Subs, _ = list(subs, false, len(subs))
 	for k, c := range subDevs {
-		r.SubDevices = append(r.SubDevices, SubDevice{Sub: k.Sub, Device: k.Device, Up: c.Up, Down: c.Down})
+		r.SubDevices = append(r.SubDevices, SubDevice{
+			Sub: k.sub, Device: k.device, Up: c.Up, Down: c.Down, ProxyUp: c.proxyUp, ProxyDown: c.proxyDown,
+		})
 	}
 	sort.Slice(r.SubDevices, func(i, j int) bool {
 		a, b := r.SubDevices[i], r.SubDevices[j]
@@ -438,7 +465,7 @@ func (s *Store) Query(q Query) *Report {
 	for _, d := range devices {
 		t := DeviceTotal{Device: d, Self: d.ID == self}
 		if c := devTotals[d.ID]; c != nil {
-			t.Up, t.Down, t.Conns = c.Up, c.Down, c.Conns
+			t.Up, t.Down, t.ProxyUp, t.ProxyDown, t.Conns = c.Up, c.Down, c.proxyUp, c.proxyDown, c.Conns
 		}
 		r.Devices = append(r.Devices, t)
 	}

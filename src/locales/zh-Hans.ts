@@ -312,6 +312,12 @@ const zhHans: Dict = {
   "Switched to {endpoint}": "已切换到 {endpoint}",
   "Releases": "版本发布",
   "Report an issue": "反馈问题",
+  "Proxy download": "代理下载",
+  "Direct download": "直连下载",
+  "Proxy upload": "代理上传",
+  "Direct upload": "直连上传",
+  "Proxy: download {down} · upload {up}": "代理：下载 {down} · 上传 {up}",
+  "Direct: download {down} · upload {up}": "直连：下载 {down} · 上传 {up}",
 };
 
 export default zhHans;

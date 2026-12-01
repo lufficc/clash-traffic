@@ -312,6 +312,12 @@ const ja: Dict = {
   "Switched to {endpoint}": "{endpoint} に切り替えました",
   "Releases": "リリース",
   "Report an issue": "問題を報告",
+  "Proxy download": "プロキシダウンロード",
+  "Direct download": "直接ダウンロード",
+  "Proxy upload": "プロキシアップロード",
+  "Direct upload": "直接アップロード",
+  "Proxy: download {down} · upload {up}": "プロキシ：ダウンロード {down} · アップロード {up}",
+  "Direct: download {down} · upload {up}": "直接：ダウンロード {down} · アップロード {up}",
 };
 
 export default ja;
