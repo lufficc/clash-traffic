@@ -93,6 +93,7 @@ var zhHans = map[string]string{
 	"Zoom Out":                        "缩小",
 	"Toggle Full Screen":              "进入或退出全屏幕",
 	"Window":                          "窗口",
+	"Close Window":                    "关闭窗口",
 	"Minimize":                        "最小化",
 	"Zoom":                            "缩放",
 	"Bring All to Front":              "前置全部窗口",

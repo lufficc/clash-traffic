@@ -93,6 +93,7 @@ var ru = map[string]string{
 	"Zoom Out":                        "Уменьшить",
 	"Toggle Full Screen":              "Полноэкранный режим",
 	"Window":                          "Окно",
+	"Close Window":                    "Закрыть окно",
 	"Minimize":                        "Свернуть",
 	"Zoom":                            "Изменить масштаб",
 	"Bring All to Front":              "Все окна — на передний план",

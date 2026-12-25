@@ -93,6 +93,7 @@ var zhHant = map[string]string{
 	"Zoom Out":                        "縮小",
 	"Toggle Full Screen":              "進入或結束全螢幕",
 	"Window":                          "視窗",
+	"Close Window":                    "關閉視窗",
 	"Minimize":                        "縮到最小",
 	"Zoom":                            "縮放",
 	"Bring All to Front":              "將此程式所有視窗移至最前",

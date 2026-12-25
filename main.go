@@ -174,6 +174,7 @@ func appMenu() *mygo.Menu {
 			item(mygo.RoleToggleFullScreen, i18n.T("Toggle Full Screen")),
 		}},
 		{Label: i18n.T("Window"), Role: mygo.RoleWindow, Submenu: []*mygo.MenuItem{
+			item(mygo.RoleClose, i18n.T("Close Window")),
 			item(mygo.RoleMinimize, i18n.T("Minimize")),
 			item(mygo.RoleZoom, i18n.T("Zoom")),
 			mygo.Separator(),

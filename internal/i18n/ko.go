@@ -93,6 +93,7 @@ var ko = map[string]string{
 	"Zoom Out":                        "축소",
 	"Toggle Full Screen":              "전체 화면 전환",
 	"Window":                          "윈도우",
+	"Close Window":                    "윈도우 닫기",
 	"Minimize":                        "최소화",
 	"Zoom":                            "확대/축소",
 	"Bring All to Front":              "모두 앞으로 가져오기",

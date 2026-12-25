@@ -93,6 +93,7 @@ var ja = map[string]string{
 	"Zoom Out":                        "縮小",
 	"Toggle Full Screen":              "フルスクリーンを切り替える",
 	"Window":                          "ウインドウ",
+	"Close Window":                    "ウインドウを閉じる",
 	"Minimize":                        "しまう",
 	"Zoom":                            "拡大／縮小",
 	"Bring All to Front":              "すべてを手前に移動",
