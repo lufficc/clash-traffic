@@ -2,6 +2,13 @@
 
 每个版本的说明也会显示在应用的更新窗口中。
 
+## 0.1.9
+
+- **Proxy and direct traffic** — In All traffic mode, charts, ranking bars and tables now split downloads and uploads into proxy and direct traffic. The breakdown also works for historical data. (#7)
+  **代理与直连流量** — 在「全部流量」模式下，图表、排行条和数据表格会分别显示代理下载、直连下载、代理上传和直连上传。历史数据也支持查看这四项明细。（#7）
+- **macOS** — Press ⌘W or choose Window → Close Window to close the main window. Clash Traffic keeps counting in the menu bar. (#11)
+  **macOS** — 按 ⌘W 或选择「窗口 → 关闭窗口」即可关闭主窗口，应用会留在菜单栏继续统计流量。（#11）
+
 ## 0.1.8
 
 - **Multiple Clash cores**: Auto mode now probes all candidate controllers and prefers the core actively carrying traffic when more than one is running. Settings → Clash connection → Search order shows each candidate's status and lets you switch to another core without leaving Auto mode. (#10)
